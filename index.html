@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta name="robots" content="noindex,nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Oregon SxS Routes</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SxS Routes">
+<meta name="theme-color" content="#1d2a1f">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="lib/maplibre-gl.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="map"></div>
+
+<header id="bar">
+  <div class="brand">SxS Routes <span>Oregon · Beta</span></div>
+  <div class="tools">
+    <button id="btnToday" class="chip on" aria-pressed="true" title="Grey out seasonal routes closed today">Open today</button>
+    <button id="btnBase" class="chip" title="Switch base map">Imagery</button>
+    <button id="btnBlm" class="chip" title="Map layers">Layers</button>
+    <button id="btnSearch" class="chip" title="Search places, roads, coordinates" aria-label="Search">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.8-4.8"/></svg></button>
+    <button id="btnMenu" class="chip" title="Offline, track, legend">☰</button>
+  </div>
+</header>
+<div id="review" role="region" aria-label="Near-miss review">
+  <div class="rvh"><small id="rvPos"></small><button id="rvX" class="chip" aria-label="Stop reviewing">×</button></div>
+  <b id="rvTitle"></b>
+  <div id="rvNets" class="small"></div>
+  <div class="fb"><button id="rvPrev" class="chip">‹</button><button id="rvYes" class="chip yes">✓ Connects</button><button id="rvNo" class="chip no">✗ Doesn't</button><button id="rvSkip" class="chip">Skip</button></div>
+  <div id="rvSug"></div>
+  <div id="rvMine" class="small"></div>
+  <div id="rvStep2" hidden><div id="rvReasons" class="fb wrap"></div><div class="fb"><input id="rvNote" placeholder="Note (optional)" aria-label="Note"><button id="rvNext" class="chip">Next ›</button></div></div>
+</div>
+<div id="focus" role="region" aria-label="Network focus">
+  <div class="ft"><b id="fName"></b><small id="fMeta"></small></div>
+  <div class="fb">
+    <button id="fFit" class="chip">Fit</button>
+    <button id="fAll" class="chip" aria-pressed="false" title="Show roads outside this network (dimmed)">All roads</button>
+    <button id="fSave" class="chip">Save offline</button>
+    <button id="fX" class="chip" aria-label="Stop focusing on this network">×</button>
+  </div>
+  <div id="fMsg" class="small"></div>
+</div>
+
+<div id="plan" role="region" aria-label="Route planner">
+  <div class="plh"><b>Route</b><small id="plMeta"></small><button id="plX" class="chip" aria-label="Close route planner">×</button></div>
+  <div class="fb">
+    <span class="seg"><button id="plAuto" class="chip" title="Each new point is reached along legal routes">Auto</button><button id="plMan" class="chip" title="Each new point is joined with a straight line">Manual</button></span>
+    <button id="plUndo" class="chip">Undo</button>
+    <button id="plDel" class="chip" hidden></button>
+    <button id="plMe" class="chip" title="Start from my location">From me</button>
+    <button id="plLoop" class="chip" title="Add a leg back to the start">Back to start</button>
+    <button id="plFit" class="chip">Fit</button>
+    <button id="plSave" class="chip">Save</button>
+    <button id="plGpx" class="chip">GPX</button>
+    <select id="plSpeed" class="chip" aria-label="Average speed"><option value="8">8 mph</option><option value="10">10 mph</option><option value="15">15 mph</option><option value="20">20 mph</option><option value="25">25 mph</option></select>
+    <button id="plClear" class="chip">Clear</button>
+  </div>
+  <div id="plWarn" class="small"></div>
+</div>
+
+<div id="edit" role="region" aria-label="Edit roads">
+  <div class="plh"><b>Edit roads</b><small id="edMeta"></small><button id="edX" class="chip" aria-label="Close edit mode">×</button></div>
+  <div class="fb">
+    <span class="seg"><button id="edJoin" class="chip">Connect</button><button id="edCut" class="chip">Disconnect</button></span>
+    <button id="edUndo" class="chip">Undo</button>
+    <button id="edSend" class="chip">Send edits</button>
+  </div>
+  <div id="edForm" hidden>
+    <div id="edWhy"></div>
+    <input id="edNote" type="text" placeholder="Note (optional)" autocomplete="off">
+    <div class="fb"><button id="edOk" class="chip on">Save edit</button><button id="edCancel" class="chip">Cancel</button></div>
+  </div>
+</div>
+
+<div id="pick"><div class="cross"></div><div class="pickbar"><span>Move the map so the cross is on the spot</span><button class="btn" id="pickOk">Set spot</button><button class="btn ghost" id="pickX">Cancel</button></div></div>
+
+<div id="fb" class="hidden" role="dialog" aria-modal="true" aria-labelledby="fbT">
+  <div class="ackbox">
+    <button class="x" id="fbX" aria-label="Close">×</button>
+    <h2 id="fbT">Report or suggest a change</h2>
+    <p class="small">What's going on?</p>
+    <div id="fbType" class="fbtype"></div>
+    <p class="small">Where: <b id="fbSpot"></b> <button class="linkbtn" id="fbMove">Change spot</button></p>
+    <textarea id="fbNote" rows="3" placeholder="Details – e.g. green gate locked, road continues past the sign, ridden it in May…"></textarea>
+    <div id="fbPics" class="pics"></div>
+    <input id="fbFile" type="file" accept="image/*" multiple hidden>
+    <div class="row"><button class="btn ghost" id="fbAdd">Add photos</button><button class="btn" id="fbSend">Send</button></div>
+    <p class="small">Opens your share sheet – pick Messages or Mail to send it to whoever shared the app with you.</p>
+  </div>
+</div>
+
+<div id="fabs">
+  <button id="btnPlan" class="fab" title="Plan a route"><svg viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.4"/><circle cx="18" cy="6" r="2.4"/><path d="M8 17.5c6 0 2-6 6-8.5 1.3-.8 2-1.5 2.4-2" fill="none" stroke-width="2" stroke-dasharray="2.5 2"/></svg></button>
+  <button id="btnTrack" class="fab" title="Record track (screen must stay on)"><span class="rec"></span></button>
+  <button id="btnLocate" class="fab" title="Show my location"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4" fill="none" stroke-width="2"/></svg></button>
+</div>
+
+<div id="search" class="hidden">
+  <button class="x" data-close="search" aria-label="Close">×</button>
+  <h3 class="ptitle">Search</h3>
+  <input id="sq" type="search" placeholder="Place, road (FR 1514), town, or 44.21, -121.62" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+  <ul id="sres" class="sres"></ul>
+  <p class="small" id="snote">Searches the places, riding areas, staging, wilderness, towns and every named road and trail in the app – works offline. Coordinates: decimal (44.21 -121.62), degrees-minutes (44 12.6N 121 37.2W) or DMS. Addresses use an online lookup.</p>
+</div>
+<div id="layers" class="hidden">
+  <button class="x" data-close="layers" aria-label="Close">×</button>
+  <h3 class="ptitle">Layers</h3>
+  <label><input type="checkbox" id="lNames"> Town &amp; road names <small>all roads and towns, plus our route names</small></label>
+  <div class="spurset">
+    <label for="spDet">Map detail as you zoom out</label>
+    <select id="spDet"><option value="less">Less – cleaner</option><option value="normal">Normal</option><option value="more">More – show smaller roads sooner</option></select>
+    <small>Zoomed all the way out you see the long routes statewide (25 km+ thick, 8 km+ thin); smaller roads fill in as you zoom.</small>
+    <label for="spLen">Hide dead-end spurs shorter than</label>
+    <select id="spLen"><option value="0">Off – show all</option><option value="0.1">0.1 mi</option><option value="0.25">0.25 mi</option><option value="0.5">0.5 mi</option><option value="1">1 mi</option><option value="2">2 mi</option></select>
+    <label for="spZoom">when zoomed out; show every spur from zoom</label>
+    <select id="spZoom"><option value="12">12 (wider)</option><option value="13">13</option><option value="14">14 (closer)</option><option value="15">15 (closest)</option></select>
+    <small>Through roads and roads that connect at both ends always show.</small>
+    <label for="spNs">Show red highway-legal-only roads from zoom</label>
+    <select id="spNs"><option value="0">Always</option><option value="10">10 (wider)</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14 (closer)</option></select>
+  </div>
+  <label><input type="checkbox" id="lFsc" checked> Closed Forest Service roads <small>system roads closed to motor vehicles (not on the MVUM); from zoom 11.5</small></label>
+  <label><input type="checkbox" id="lPriv" checked> Private roads with no public right <small>checkerboard roads BLM can use but the public can't</small></label>
+  <label><input type="checkbox" id="lStage" checked> Riding areas &amp; staging <small>OPRD, Forest Service, BLM</small></label>
+  <label><input type="checkbox" id="lPoi"> Points of interest <small>waterfalls, geology, historic sites, lookouts, viewpoints</small></label>
+  <label><input type="checkbox" id="lCamp"> Campgrounds <small>Forest Service &amp; BLM</small></label>
+  <label><input type="checkbox" id="lNet"> Riding networks <small>shaded areas when zoomed out – each is a group of legal routes you can ride end to end (50+ mi networks). Tap one to focus it. Dotted lines are judged connections, not official.</small></label>
+  <label><input type="checkbox" id="lWild" checked> Wilderness &amp; study areas <small>solid dark red = wilderness (no motor vehicles); dashed orange = BLM Wilderness Study Area</small></label>
+  <label><input type="checkbox" id="lBlm"> BLM OHV areas <small>open / designated / closed</small></label>
+  <label><input type="checkbox" id="lOwn"> Land ownership <small>private, timber co., tribal, state</small></label>
+  <label><input type="checkbox" id="lTma"> Hunting &amp; winter closures <small>ODFW TMAs – solid purple = in effect today</small></label>
+  <p class="small">Tap anywhere on the map for a spot check: who manages it, county road rules, closures and fire restrictions.</p>
+</div>
+<div id="status" class="hidden"></div>
+
+<section id="card" class="hidden" aria-live="polite">
+  <button class="x" data-close="card" aria-label="Close">×</button>
+  <div class="kind" id="cKind"></div>
+  <h2 id="cName"></h2>
+  <div id="cToday" class="today"></div>
+  <p id="cDesc"></p>
+  <div id="cSheets" class="actions"></div>
+  <div class="src" id="cSrc"></div>
+  <button class="linkbtn" id="cRep">Something wrong here? Report it or suggest a change</button>
+</section>
+
+<div id="ack" class="hidden" role="dialog" aria-modal="true" aria-labelledby="ackT">
+  <div class="ackbox">
+    <h2 id="ackT">Before you ride</h2>
+    <p>This is an unofficial map built from public Forest Service, BLM and county data. It isn't from or approved by any agency.</p>
+    <p>The data can be wrong, incomplete or out of date. Roads close, gates go up, and seasonal dates change. <b>Posted signs, gates and the official MVUM always win.</b> If the map and the ground disagree, go by the ground.</p>
+    <p>"Legal" here means what the official data shows, not a promise. Gray-area roads (private land, roads with no MVUM, crossings) are marked – a marking is not permission to ride there.</p>
+    <p>Ride within your skills, carry what you need, and tell someone where you're going. You use this map at your own risk.</p>
+    <button class="btn" id="ackOk">I understand</button>
+  </div>
+</div>
+
+<section id="viewer" class="hidden">
+  <div class="vbar">
+    <button class="x" id="vClose" aria-label="Close">‹ Map</button>
+    <div class="vtitle"><b id="vTitle"></b><span id="vSub"></span></div>
+    <div class="seg" role="group" aria-label="View">
+      <button id="vColor" class="on">Color‑coded</button>
+      <button id="vOfficial">Official only</button>
+    </div>
+  </div>
+  <div id="vStage"><canvas id="vCanvas"></canvas><svg id="vSvg"></svg><div id="vBusy">Loading official MVUM…</div></div>
+  <div class="vfoot" id="vFoot"></div>
+</section>
+
+<section id="basepick" class="hidden" aria-label="Base map">
+  <h3>Base map</h3>
+  <button data-b="img">USGS imagery <small>NAIP aerials, to zoom 16</small></button>
+  <button data-b="eimg">Esri imagery <small>sharpest in most places, to zoom 19</small></button>
+  <button data-b="clar">Esri Clarity <small>newer processing of the same imagery – sometimes clearer</small></button>
+  <button data-b="topo">USGS topo <small>contours, names, trails</small></button>
+  <button data-b="etopo">Esri topo <small>more detail when zoomed in, shaded relief</small></button>
+  <p class="small">Save offline saves whichever map is showing.</p>
+</section>
+<section id="menu" class="hidden">
+  <p class="small" id="bootInfo"></p>
+  <button class="x" data-close="menu" aria-label="Close">×</button>
+  <h3>Offline storage</h3>
+  <p class="small" id="stInfo">Map tiles you've viewed or saved are kept on this phone.</p>
+  <div class="row"><button class="btn ghost" id="stShow">Show</button><button class="btn ghost" id="stClear">Clear map tiles</button></div>
+  <div class="row"><button class="btn ghost" id="aboutBtn">About &amp; disclaimer</button><button class="btn ghost" id="repBtn">Report / suggest a change</button></div>
+  <div class="devonly">
+  <h3>Edit roads</h3>
+  <p class="small">Connect roads the data shows as separate, or mark where a road doesn't go through. Edits show on this phone right away; send them to update the riding networks and route planner for everyone. <b id="edCount"></b></p>
+  <div class="row"><button class="btn" id="edOpen">Edit roads</button><button class="btn ghost" id="sgOpen">Rider suggestions <small id="sgCount"></small></button><button class="btn ghost" id="sgPaste">Paste suggestion</button></div>
+  <p class="small">A rider's report comes as a text or email with a link. Tapping the link opens Safari – there, tap Copy for my app, then Paste suggestion here. Their photos stay in the message.</p>
+  <h3>Near-miss review</h3>
+  <p class="small">Places where two riding networks almost meet. Mark each one as connecting or not – the ones you approve join the networks on this phone, and sending them back lets the map learn from them. <b id="rvCount"></b></p>
+  <label class="small">Order <select id="rvOrder"><option value="picks">Claude's picks first (imagery-checked)</option><option value="dist">Shortest gap first</option></select></label>
+  <div class="row"><button class="btn" id="rvStart">Start review</button><button class="btn ghost" id="rvSend">Send my reviews</button><button class="btn ghost" id="rvClear">Clear</button></div>
+  </div>
+  <h3>Legend</h3>
+  <label class="tog"><input type="checkbox" id="simpleCol"> Simple colors <small>all rideable roads one color (seasonal-open, wide trails, no-MVUM and county roads too); closed, no-SxS and check-MVUM keep theirs</small></label>
+  <p class="small">Tap a line sample below to pick your own color. <button class="linkbtn" id="colReset">Reset colors</button></p>
+  <p class="small"><b>Map dots</b> (Layers): <span style="color:#e8590c">● A riding area</span> · <span style="color:#f08c00">● S staging</span> · <span style="color:#1c7ed6">● W waterfall</span> · <span style="color:#2b8a3e">● N natural feature</span> · <span style="color:#7048e8">● H historic</span> · <span style="color:#c92a2a">● L lookout</span> · <span style="color:#0b7285">● V viewpoint</span> · <span style="color:#5c940d">● C campground</span></p>
+  <p class="small"><b>Dotted lines between riding areas</b> are judged connections – spots the official maps don't connect, checked by the map's editor: <span style="color:#18b84a">green = treated as connected</span>, <span style="color:#6b6f74">gray = not connected</span>, <span style="color:#ff6a13">orange = not checked yet</span>. Tap one for details.</p>
+  <ul class="legend">
+    <li data-k="ride"><i style="--c:#0a63ff"></i>Rideable yearlong (FS road open to all vehicles, BLM route, county gravel across BLM)</li>
+    <li data-k="open"><i style="--c:#ff8a00"></i>Seasonal – open today</li>
+    <li data-k="closed"><i style="--c:#8b8f94"></i>Seasonal – closed today (or dates not recorded)</li>
+    <li data-k="nosxs"><i style="--c:#e0201b"></i>NO SxS – highway-legal vehicles only (gravel)</li>
+    <li data-k="wide"><i style="--c:#9b1dff"></i>Trail open over 50 in – confirm on MVUM</li>
+    <li data-k="nomvum"><i style="--c:#00b8ff"></i>Malheur &amp; Wallowa-Whitman NF road – no MVUM published; open unless gated/signed closed</li>
+    <li data-k="fsclosed"><i style="--c:#c8c8c8"></i>Faint white dots – Forest Service road closed to all motor vehicles (not on the MVUM)</li>
+    <li data-k="private"><i style="--c:#e0b77a"></i>Light tan dashed – private road, BLM admin access only; no public right (tap for what that means on unposted roads)</li>
+    <li><i style="--c:#9c27b0"></i>Purple dashed – roads you marked as known open (your notes, this phone only)</li>
+    <li data-k="county"><i style="--c:#00a3a3"></i>County road or town street open to ATVs by ordinance (Lake, Grant, Baker, Union and Umatilla counties; Lakeview, Sumpter, John Day and Sweet Home)</li>
+    <li><i class="solid" style="--c:#111"></i>Your recorded track</li>
+  </ul>
+  <h3>BLM areas</h3>
+  <ul class="legend">
+    <li><i class="solid" style="--c:#18b84a"></i>Open to cross-country travel</li>
+    <li><i class="solid" style="--c:#ff9000"></i>Limited to designated routes</li>
+    <li><i class="solid" style="--c:#e0201b"></i>Closed to motor vehicles</li>
+    <li><i class="solid" style="--c:#ccc"></i>Unshaded BLM: usually limited to existing roads and trails</li>
+  </ul>
+  <h3>Land ownership</h3>
+  <ul class="legend">
+    <li><i class="solid" style="--c:#ff3b30"></i>Private</li>
+    <li><i class="solid" style="--c:#ff9f0a"></i>Private industrial forest (timber company)</li>
+    <li><i class="solid" style="--c:#a05a2c"></i>Tribal</li>
+    <li><i class="solid" style="--c:#34c759"></i>State (forests, parks, wildlife areas, state lands)</li>
+  </ul>
+  <p class="small">Ownership: Oregon Dept. of Forestry land management layer; parcels under about 5 acres are not shown. Tap anywhere for a spot check.</p>
+  <h3>Offline</h3>
+  <p class="small" id="oStore">Checking storage…</p>
+  <div class="actions">
+    <button id="oPdfs" class="btn">Save official maps &amp; routes for this view (~<span id="oPdfMb"></span> MB)</button>
+    <button id="oAll" class="btn ghost">Save everything statewide (~<span id="oAllMb"></span> MB)</button>
+    <button id="oTiles" class="btn">Save map tiles for this view</button>
+  </div>
+  <p class="small" id="oMsg"></p>
+  <h3>Track</h3>
+  <p class="small" id="tInfo">No track recorded.</p>
+  <div class="actions">
+    <a id="tGpx" class="btn" href="#" download="sxs-track.gpx">Export GPX</a>
+    <button id="tClear" class="btn ghost">Clear track</button>
+  </div>
+  <h3>Imported tracks</h3>
+  <p class="small">GPX, KML, KMZ or GeoJSON – from onX, Gaia, Garmin, a friend's ride. Saved on this device and shown offline.</p>
+  <div class="actions">
+    <label class="btn" for="iFile">Import file…</label>
+    <input id="iFile" type="file" accept=".gpx,.kml,.kmz,.geojson,.json,application/gpx+xml,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz,application/geo+json" multiple hidden>
+  </div>
+  <ul id="iList" class="ilist"></ul>
+  <p class="small">Prototype. Route data: USFS MVUM and BLM Oregon, Dec 2026. The printed MVUM, BLM orders, county rules and posted signs govern. Web apps on iPad stop GPS when the screen is off or another app is open.</p>
+</section>
+
+<script src="lib/maplibre-gl.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
